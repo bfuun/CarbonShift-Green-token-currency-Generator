@@ -1,0 +1,38 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:14
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: carbonshift
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    command: sh -c "sleep 5 && psql $DATABASE_URL -f src/db/migrations.sql || true && node src/index.js"
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/carbonshift
+      JWT_SECRET: supersecretjwt
+      RPC_URL: http://rpc-mumbai:8545
+      CONTRACT_ADDRESS: 0x0000000000000000000000000000000000000000
+      BACKEND_PRIVATE_KEY: ''
+      ML_SERVICE_URL: http://ml-service:5001
+    ports:
+      - '4000:4000'
+    depends_on:
+      - postgres
+      - ml-service
+
+  ml-service:
+    build: ./ml-service
+    environment:
+      BACKEND_VERIFY_CB: http://backend:4000/api/verify/callback
+    ports:
+      - '5001:5001'
+
+volumes:
+  pgdata:
